@@ -1,0 +1,317 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model SellerAccount {
+  id                     String                 @id @default(cuid())
+  legalBusinessName      String
+  ein                    String
+  bankAccountPlaceholder String
+  returnPolicyStatus     String
+  trademarkStatus        String
+  carrierMappingStatus   String
+  status                 String
+  sellerHealthScore      Int                    @default(96)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  documents              VerificationDocument[]
+  carrierMappings        CarrierMapping[]
+}
+
+model VerificationDocument {
+  id              String        @id @default(cuid())
+  sellerAccountId String
+  type            String
+  status          String
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  sellerAccount   SellerAccount @relation(fields: [sellerAccountId], references: [id])
+}
+
+model CarrierMapping {
+  id              String        @id @default(cuid())
+  sellerAccountId String
+  fiveBelowCode   String
+  tiktokCode      String
+  status          String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  sellerAccount   SellerAccount @relation(fields: [sellerAccountId], references: [id])
+}
+
+model Product {
+  id                    String                @id @default(cuid())
+  sku                   String                @unique
+  title                 String
+  description           String
+  category              String
+  price                 Float
+  image                 String
+  status                String
+  tiktokEligible        Boolean               @default(false)
+  tiktokCategoryMapping String?
+  restricted            Boolean               @default(false)
+  imageQuality          String
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  variants              ProductVariant[]
+  listings              TikTokListing[]
+  reviews               ProductReviewStatus[]
+  inventory             InventoryPosition[]
+  orderLines            OrderLine[]
+  ugcLinks              UGCProductLink[]
+}
+
+model ProductVariant {
+  id        String   @id @default(cuid())
+  productId String
+  sku       String   @unique
+  name      String
+  value     String
+  status    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model TikTokListing {
+  id              String     @id @default(cuid())
+  productId       String
+  tiktokProductId String     @unique
+  status          String
+  reviewStatus    String
+  availability    Int
+  price           Float
+  lastSyncedAt    DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  product         Product    @relation(fields: [productId], references: [id])
+  ugcAssets       UGCAsset[]
+}
+
+model ProductReviewStatus {
+  id         String    @id @default(cuid())
+  productId  String
+  status     String
+  reason     String?
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  product    Product   @relation(fields: [productId], references: [id])
+}
+
+model InventoryPosition {
+  id                String                @id @default(cuid())
+  productId         String
+  locationCode      String
+  onHand            Int
+  reservedTikTok    Int
+  available         Int
+  status            String
+  lowStockThreshold Int                   @default(8)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  product           Product               @relation(fields: [productId], references: [id])
+  allocations       InventoryAllocation[]
+}
+
+model InventoryAllocation {
+  id                  String            @id @default(cuid())
+  inventoryPositionId String
+  orderLineId         String?
+  channel             String
+  quantity            Int
+  status              String
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  inventoryPosition   InventoryPosition @relation(fields: [inventoryPositionId], references: [id])
+}
+
+model SyncEvent {
+  id        String   @id @default(cuid())
+  type      String
+  source    String
+  target    String
+  status    String
+  message   String
+  payload   String?
+  createdAt DateTime @default(now())
+}
+
+model Order {
+  id               String          @id @default(cuid())
+  tiktokOrderId    String          @unique
+  status           String
+  customerHandle   String
+  holdUntil        DateTime?
+  assignedLocation String?
+  subtotal         Float
+  fees             Float
+  refundTotal      Float           @default(0)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  lines            OrderLine[]
+  fulfillments     Fulfillment[]
+  returns          ReturnRequest[]
+}
+
+model OrderLine {
+  id        String   @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  unitPrice Float
+  status    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  order     Order    @relation(fields: [orderId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Fulfillment {
+  id           String     @id @default(cuid())
+  orderId      String
+  locationCode String
+  status       String
+  splitGroup   String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  order        Order      @relation(fields: [orderId], references: [id])
+  shipments    Shipment[]
+}
+
+model Shipment {
+  id             String      @id @default(cuid())
+  fulfillmentId  String
+  trackingNumber String
+  carrier        String
+  status         String
+  pushedToTikTok Boolean     @default(false)
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  fulfillment    Fulfillment @relation(fields: [fulfillmentId], references: [id])
+}
+
+model ReturnRequest {
+  id                 String    @id @default(cuid())
+  orderId            String
+  status             String
+  reason             String
+  sellerHealthImpact Boolean   @default(false)
+  requestedAt        DateTime  @default(now())
+  decidedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  order              Order     @relation(fields: [orderId], references: [id])
+  refunds            Refund[]
+}
+
+model Refund {
+  id              String        @id @default(cuid())
+  returnRequestId String
+  status          String
+  amount          Float
+  initiatedAt     DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  returnRequest   ReturnRequest @relation(fields: [returnRequestId], references: [id])
+}
+
+model SettlementBatch {
+  id            String        @id @default(cuid())
+  periodStart   DateTime
+  periodEnd     DateTime
+  status        String
+  grossSales    Float
+  refunds       Float
+  fees          Float
+  netPayout     Float
+  pendingPayout Float
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  entries       LedgerEntry[]
+}
+
+model LedgerEntry {
+  id                String          @id @default(cuid())
+  settlementBatchId String
+  type              String
+  description       String
+  amount            Float
+  status            String
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  settlementBatch   SettlementBatch @relation(fields: [settlementBatchId], references: [id])
+}
+
+model Creator {
+  id             String     @id @default(cuid())
+  handle         String     @unique
+  displayName    String
+  bio            String
+  avatar         String
+  conversionRate Float
+  linkedRevenue  Float
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  assets         UGCAsset[]
+}
+
+model UGCAsset {
+  id                    String           @id @default(cuid())
+  tiktokVideoId         String           @unique
+  creatorId             String
+  caption               String
+  thumbnail             String
+  trendScore            Int
+  moderationStatus      String
+  linkedTikTokProductId String?
+  views                 Int
+  linkedRevenue         Float
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  creator               Creator          @relation(fields: [creatorId], references: [id])
+  listing               TikTokListing?   @relation(fields: [linkedTikTokProductId], references: [tiktokProductId])
+  productLinks          UGCProductLink[]
+}
+
+model UGCProductLink {
+  id         String   @id @default(cuid())
+  ugcAssetId String
+  productId  String
+  position   Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  ugcAsset   UGCAsset @relation(fields: [ugcAssetId], references: [id])
+  product    Product  @relation(fields: [productId], references: [id])
+}
+
+model OperationalAlert {
+  id        String   @id @default(cuid())
+  type      String
+  severity  String
+  title     String
+  message   String
+  status    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String
+  action    String
+  entity    String
+  entityId  String
+  message   String
+  createdAt DateTime @default(now())
+}

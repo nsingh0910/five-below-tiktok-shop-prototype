@@ -1,0 +1,10 @@
+.next
+node_modules
+.env
+.env.local
+.npm-cache
+.prisma-cache
+.home
+prisma/dev.db
+prisma/dev.db-journal
+prisma/schema.sql
